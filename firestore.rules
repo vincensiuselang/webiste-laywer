@@ -1,0 +1,200 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'vincensiuselang@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidArticleCategory(cat) {
+      return cat is string && cat.size() <= 60 && cat in [
+        'Korporasi & Investasi',
+        'Litigasi & Pidana',
+        'Arbitrase',
+        'Ketenagakerjaan',
+        'Pertanahan & Properti',
+        'Hukum Siber & Data'
+      ];
+    }
+
+    function isValidCoverPreset(preset) {
+      return preset is string && preset.size() <= 40 && preset in [
+        'editorial-desk',
+        'navy-seal',
+        'ivory-brief',
+        'chambers',
+        'custom-upload'
+      ];
+    }
+
+    // Cover images are stored inline as base64 data URLs (no Cloud Storage
+    // involved), capped well under Firestore's 1MiB document limit.
+    // Uses startsWith() rather than matches() here: running a regex against
+    // a ~700KB string can blow the rules engine's evaluation budget and
+    // silently deny the write, whereas a prefix check is cheap regardless
+    // of string length.
+    function isValidCoverImageUrl(url) {
+      return url is string && url.size() <= 700000 && (
+        url == '' ||
+        url.startsWith('data:image/jpeg;base64,') ||
+        url.startsWith('data:image/png;base64,') ||
+        url.startsWith('data:image/webp;base64,')
+      );
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+        'title', 'slug', 'category', 'excerpt', 'content',
+        'authorName', 'authorRole', 'coverPreset', 'coverImageUrl',
+        'readingTimeMinutes', 'status', 'videoUrl', 'authorUid',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'slug', 'category', 'excerpt', 'content',
+        'authorName', 'authorRole', 'coverPreset', 'coverImageUrl',
+        'readingTimeMinutes', 'status', 'videoUrl', 'authorUid',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 5 && data.title.size() <= 180 &&
+      data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 180 && data.slug.matches('^[a-z0-9-]+$') &&
+      isValidArticleCategory(data.category) &&
+      data.excerpt is string && data.excerpt.size() >= 10 && data.excerpt.size() <= 320 &&
+      data.content is string && data.content.size() >= 20 && data.content.size() <= 25000 &&
+      data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100 &&
+      data.authorRole is string && data.authorRole.size() >= 2 && data.authorRole.size() <= 100 &&
+      isValidCoverPreset(data.coverPreset) &&
+      isValidCoverImageUrl(data.coverImageUrl) &&
+      data.readingTimeMinutes is int && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 120 &&
+      data.status is string && data.status.size() <= 20 && data.status in ['draft', 'published'] &&
+      data.videoUrl is string && data.videoUrl.size() <= 500 &&
+      data.authorUid is string && isValidId(data.authorUid) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidConsultation(data) {
+      return data.keys().hasAll([
+        'fullName', 'email', 'phone', 'practiceArea', 'message', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'fullName', 'email', 'phone', 'practiceArea', 'message', 'status', 'createdAt'
+      ]) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 150 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+      data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40 &&
+      data.practiceArea is string && data.practiceArea.size() >= 2 && data.practiceArea.size() <= 80 &&
+      data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+      data.status is string && data.status.size() <= 20 && data.status in ['new', 'reviewed'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'grantedBy', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'displayName', 'role', 'grantedBy', 'createdAt']) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.role is string && data.role.size() <= 20 && data.role == 'admin' &&
+      data.grantedBy is string && isValidId(data.grantedBy) &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Collection: articles ---
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (
+        existing().status == 'published' || isAdmin()
+      );
+      allow list: if existing().status == 'published' || isBootstrappedAdmin() || (
+        isVerified() && existing().authorUid == request.auth.uid
+      );
+      allow create: if isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow update: if isValidId(articleId) &&
+        isValidArticle(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'slug', 'category', 'excerpt', 'content',
+            'authorName', 'authorRole', 'coverPreset', 'coverImageUrl',
+            'readingTimeMinutes', 'status', 'videoUrl', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // --- Collection: consultations (PII Protected) ---
+    match /consultations/{consultationId} {
+      allow get: if isValidId(consultationId) && isAdmin();
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(consultationId) &&
+        isValidConsultation(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(consultationId) &&
+        isValidConsultation(incoming()) &&
+        incoming().fullName == existing().fullName &&
+        incoming().email == existing().email &&
+        incoming().phone == existing().phone &&
+        incoming().practiceArea == existing().practiceArea &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(consultationId) && isAdmin();
+    }
+
+    // --- Collection: admins ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        isBootstrappedAdmin() || (isVerified() && request.auth.uid == adminId)
+      );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(adminId) &&
+        isValidAdminUser(incoming()) &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isBootstrappedAdmin();
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+  }
+}

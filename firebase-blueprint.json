@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "Artikel hukum dan wawasan legal yang dipublikasikan atau disimpan sebagai draf oleh admin firma hukum.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Judul artikel hukum",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "slug": {
+          "type": "string",
+          "description": "Slug URL unik artikel",
+          "minLength": 3,
+          "maxLength": 180,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "category": {
+          "type": "string",
+          "description": "Kategori bidang praktik hukum",
+          "enum": [
+            "Korporasi & Investasi",
+            "Litigasi & Pidana",
+            "Arbitrase",
+            "Ketenagakerjaan",
+            "Pertanahan & Properti",
+            "Hukum Siber & Data"
+          ],
+          "maxLength": 60
+        },
+        "excerpt": {
+          "type": "string",
+          "description": "Ringkasan singkat artikel untuk kartu pratinjau",
+          "minLength": 10,
+          "maxLength": 320
+        },
+        "content": {
+          "type": "string",
+          "description": "Konten lengkap artikel dalam format paragraf terstruktur atau Markdown",
+          "minLength": 20,
+          "maxLength": 25000
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Nama advokat atau konsultan hukum penulis",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "authorRole": {
+          "type": "string",
+          "description": "Jabatan penulis di firma hukum",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "coverPreset": {
+          "type": "string",
+          "description": "Pilihan gaya sampul visual artikel",
+          "enum": [
+            "editorial-desk",
+            "navy-seal",
+            "ivory-brief",
+            "chambers"
+          ],
+          "maxLength": 40
+        },
+        "readingTimeMinutes": {
+          "type": "integer",
+          "description": "Estimasi durasi baca dalam menit"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status publikasi artikel",
+          "enum": [
+            "draft",
+            "published"
+          ],
+          "maxLength": 20
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID admin pembuat artikel",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen dari server"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "category",
+        "excerpt",
+        "content",
+        "authorName",
+        "authorRole",
+        "coverPreset",
+        "readingTimeMinutes",
+        "status",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Permintaan konsultasi hukum yang dikirim calon klien melalui formulir situs.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "description": "Nama lengkap pemohon konsultasi",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email kontak",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "phone": {
+          "type": "string",
+          "description": "Nomor telepon atau WhatsApp",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "practiceArea": {
+          "type": "string",
+          "description": "Bidang layanan hukum yang dipilih",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "description": "Ringkasan permasalahan atau kebutuhan hukum",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "description": "Status peninjauan permintaan oleh tim admin",
+          "enum": [
+            "new",
+            "reviewed"
+          ],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pengiriman permintaan dari server"
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "phone",
+        "practiceArea",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar admin terotorisasi yang dapat mengelola artikel dan meninjau konsultasi.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email Google akun admin",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan admin",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Peran otorisasi",
+          "enum": [
+            "admin"
+          ],
+          "maxLength": 20
+        },
+        "grantedBy": {
+          "type": "string",
+          "description": "UID pemberi izin admin",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pemberian peran admin"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "grantedBy",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": {
+        "$ref": "#/entities/Article"
+      },
+      "description": "Koleksi artikel hukum publik (terbit) dan draf (khusus admin)."
+    },
+    "/consultations/{consultationId}": {
+      "schema": {
+        "$ref": "#/entities/Consultation"
+      },
+      "description": "Koleksi pesan konsultasi hukum dari calon klien (tulis publik, baca dan kelola khusus admin)."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Registri UID admin terotorisasi."
+    }
+  }
+}

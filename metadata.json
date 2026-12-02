@@ -1,0 +1,6 @@
+{
+  "name": "Bungaran Samosir — Firma Hukum & Konsultan Legal",
+  "description": "Website resmi firma hukum Bungaran Samosir dengan profil advokat, layanan hukum litigasi dan korporasi, serta sistem manajemen artikel hukum.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
